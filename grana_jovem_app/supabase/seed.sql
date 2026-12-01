@@ -12,6 +12,7 @@ declare
   v_user uuid;
   v_bill uuid;
   v_tx   uuid;
+  v_today date := public.fn_local_date();  -- hoje no horário de Rondônia
 begin
   select id into v_user from auth.users order by created_at limit 1;
 
@@ -26,17 +27,17 @@ begin
   end if;
 
   insert into public.bills (user_id, title, amount, due_date, recurrence) values
-    (v_user, 'Internet',          99.90, current_date + 5,  'monthly'),
-    (v_user, 'Conta de luz',     134.75, current_date - 2,  'monthly'),
-    (v_user, 'Streaming',         39.90, current_date + 12, 'monthly'),
-    (v_user, 'Anuidade cartão',  240.00, current_date + 60, 'yearly');
+    (v_user, 'Internet',          99.90, v_today + 5,  'monthly'),
+    (v_user, 'Conta de luz',     134.75, v_today - 2,  'monthly'),
+    (v_user, 'Streaming',         39.90, v_today + 12, 'monthly'),
+    (v_user, 'Anuidade cartão',  240.00, v_today + 60, 'yearly');
 
   insert into public.transactions (user_id, title, type, category, amount, occurred_on, metadata) values
-    (v_user, 'Salário estágio', 'income',     'Trabalho',    1500.00, current_date - 10, '{"tags": ["mensal"], "source": "estágio"}'),
-    (v_user, 'Freela design',   'income',     'Extra',        350.00, current_date - 4,  '{"tags": ["freela"], "client": "Loja X"}'),
-    (v_user, 'Mercado',         'expense',    'Alimentação',  152.30, current_date - 3,  '{"tags": ["mercado", "mensal"], "payment_method": "pix"}'),
-    (v_user, 'Lanche',          'expense',    'Alimentação',   28.50, current_date - 1,  '{"tags": ["lazer"], "payment_method": "debito"}'),
-    (v_user, 'Tesouro Selic',   'investment', 'Renda Fixa',   200.00, current_date - 2,  '{"tags": ["reserva"]}');
+    (v_user, 'Salário estágio', 'income',     'Trabalho',    1500.00, v_today - 10, '{"tags": ["mensal"], "source": "estágio"}'),
+    (v_user, 'Freela design',   'income',     'Extra',        350.00, v_today - 4,  '{"tags": ["freela"], "client": "Loja X"}'),
+    (v_user, 'Mercado',         'expense',    'Alimentação',  152.30, v_today - 3,  '{"tags": ["mercado", "mensal"], "payment_method": "pix"}'),
+    (v_user, 'Lanche',          'expense',    'Alimentação',   28.50, v_today - 1,  '{"tags": ["lazer"], "payment_method": "debito"}'),
+    (v_user, 'Tesouro Selic',   'investment', 'Renda Fixa',   200.00, v_today - 2,  '{"tags": ["reserva"]}');
 
   insert into public.income_sources (user_id, title, amount, frequency) values
     (v_user, 'Estágio', 1500.00, 'monthly'),
@@ -46,7 +47,7 @@ begin
     (v_user, 'Tesouro Selic 2029', 'Renda Fixa', 200.00);
 
   insert into public.wishlist_goals (user_id, title, target_amount, saved_amount, target_date) values
-    (v_user, 'Notebook', 4000.00, 650.00, current_date + 180);
+    (v_user, 'Notebook', 4000.00, 650.00, v_today + 180);
 
   -- Paga a conta de luz usando a stored procedure (gera a despesa automaticamente).
   select id into v_bill from public.bills where user_id = v_user and title = 'Conta de luz';

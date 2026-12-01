@@ -30,6 +30,17 @@
 -- 1. TABELAS (DDL)
 -- =====================================================================
 
+-- Data de "hoje" no fuso de Rondônia (UTC-4). O Supabase roda em UTC, então
+-- current_date viraria o dia seguinte depois das 20h no horário local.
+create or replace function public.fn_local_date()
+returns date
+language sql
+stable
+set search_path = public
+as $$
+  select (now() at time zone 'America/Porto_Velho')::date;
+$$;
+
 -- Contas a pagar (água, luz, internet, assinaturas...).
 create table if not exists public.bills (
   id          uuid primary key default gen_random_uuid(),                          -- PK: identificador único da conta
@@ -52,7 +63,7 @@ create table if not exists public.transactions (
   type         text not null check (type in ('income', 'expense', 'investment')),  -- Tipo: receita, despesa ou investimento (CHECK)
   category     text not null default 'Geral',                                      -- Categoria livre (ex.: Alimentação, Contas, Lazer)
   amount       numeric(12,2) not null check (amount > 0),                          -- Valor em R$, sempre positivo (CHECK)
-  occurred_on  date not null default current_date,                                 -- Data em que a movimentação ocorreu
+  occurred_on  date not null default public.fn_local_date(),                       -- Data em que a movimentação ocorreu (padrão: hoje no horário local)
   metadata     jsonb not null default '{}'::jsonb,                                 -- Dados semiestruturados: tags, comprovante, quitação de conta...
   created_at   timestamptz not null default now(),                                 -- Data/hora de criação do registro
   constraint transactions_metadata_object check (jsonb_typeof(metadata) = 'object') -- O JSONB precisa ser um objeto { } (CHECK)
@@ -66,7 +77,7 @@ create table if not exists public.income_sources (
   amount       numeric(12,2) not null check (amount > 0),                          -- Valor recebido em R$, sempre positivo (CHECK)
   frequency    text not null default 'monthly'
                check (frequency in ('monthly', 'extra')),                          -- Frequência: mensal ou extra (CHECK)
-  received_on  date not null default current_date,                                 -- Data de recebimento
+  received_on  date not null default public.fn_local_date(),                       -- Data de recebimento (padrão: hoje no horário local)
   created_at   timestamptz not null default now()                                  -- Data/hora de criação do registro
 );
 
@@ -108,6 +119,10 @@ comment on column public.transactions.metadata is 'JSONB com dados flexíveis: t
 
 alter table public.transactions
   add column if not exists bill_id uuid references public.bills(id) on delete set null;
+
+-- Datas padrão no horário local (a versão anterior usava current_date, em UTC).
+alter table public.transactions   alter column occurred_on set default public.fn_local_date();
+alter table public.income_sources alter column received_on set default public.fn_local_date();
 
 -- Versão anterior criava sp_pay_bill como FUNCTION; agora é PROCEDURE.
 -- Remove só a FUNCTION antiga (prokind = 'f'), se ela ainda existir.
@@ -254,13 +269,13 @@ begin
     'expense',
     'Contas',
     v_bill.amount,
-    current_date,
+    public.fn_local_date(),
     jsonb_build_object(
       'bill_paid', true,
       'bill_id', v_bill.id,
       'due_date', v_bill.due_date,
       'paid_at', now(),
-      'paid_late', current_date > v_bill.due_date,
+      'paid_late', public.fn_local_date() > v_bill.due_date,
       'tags', jsonb_build_array('conta', v_bill.recurrence)
     )
   )
@@ -445,7 +460,7 @@ grant  execute on function  public.fn_filter_transactions_by_metadata_array(text
 -- =====================================================================
 
 -- insert into public.bills (user_id, title, amount, due_date)
--- values ('<USER_ID>', 'Internet', 99.90, current_date + 5);
+-- values ('<USER_ID>', 'Internet', 99.90, public.fn_local_date() + 5);
 --
 -- insert into public.transactions (user_id, title, type, category, amount, metadata)
 -- values ('<USER_ID>', 'Mercado', 'expense', 'Alimentação', 152.30,
