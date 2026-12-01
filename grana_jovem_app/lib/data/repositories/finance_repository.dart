@@ -169,7 +169,7 @@ class FinanceRepository {
 
   Future<void> payBill(String id) async {
     await _client.rpc(
-      'sp_pay_bill',
+      'fn_pay_bill',
       params: {'p_bill_id': id, 'p_user_id': _userId},
     );
   }
